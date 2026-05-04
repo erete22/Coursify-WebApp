@@ -30,9 +30,23 @@ export default function CourseSearchPage() {
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
   const [searched, setSearched] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!submittedQuery.trim()) return
+    setQuery(initialQuery)
+    setSubmittedQuery(initialQuery)
+    setCurrentPage(initialPage)
+  }, [initialQuery, initialPage])
+
+  useEffect(() => {
+    if (!submittedQuery.trim()) {
+      setSearched(false)
+      setResults([])
+      setTotal(0)
+      setTotalPages(0)
+      setError(null)
+      return
+    }
 
     const params = new URLSearchParams()
     params.set("q", submittedQuery)
@@ -41,6 +55,7 @@ export default function CourseSearchPage() {
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
 
     let cancelled = false
+    setError(null)
     setLoading(true)
     setSearched(true)
 
@@ -51,21 +66,34 @@ export default function CourseSearchPage() {
       page: currentPage,
       sortBy: "code",
       sortDir: "asc",
-    }).then((result) => {
-      if (!cancelled) {
-        setResults(result.courses)
-        setTotal(result.total)
-        setTotalPages(result.totalPages)
-        const maxPage = Math.max(1, result.totalPages)
-        if (currentPage > maxPage) {
-          setCurrentPage(maxPage)
-        }
-      }
-    }).finally(() => {
-      if (!cancelled) setLoading(false)
     })
+      .then((result) => {
+        if (!cancelled) {
+          setResults(result.courses)
+          setTotal(result.total)
+          setTotalPages(result.totalPages)
+          const maxPage = Math.max(1, result.totalPages)
+          if (currentPage > maxPage) {
+            setCurrentPage(maxPage)
+          }
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.error(err)
+          setError("Arama sırasında bir hata oluştu. Lütfen sayfayı yenileyip tekrar deneyin.")
+          setResults([])
+          setTotal(0)
+          setTotalPages(0)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
 
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+    }
   }, [submittedQuery, currentPage, router, pathname])
 
   const handleSearch = (e: React.FormEvent) => {
@@ -180,7 +208,14 @@ export default function CourseSearchPage() {
           </div>
         )}
 
-        {!loading && searched && (
+        {error && (
+          <div className="glass-card-deep rounded-xl p-8 text-center text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-700">
+            <p className="font-semibold">Arama sırasında bir sorun oluştu.</p>
+            <p className="mt-2 text-sm">Lütfen sayfayı yenileyip tekrar deneyin.</p>
+          </div>
+        )}
+
+        {!loading && !error && searched && (
           <>
             <p className="text-sm text-muted-foreground mb-4">
               {total} {total === 1 ? "course" : "courses"} found for &ldquo;{submittedQuery}&rdquo;

@@ -34,8 +34,9 @@ export async function fetchCoursesPage(params: CoursePageParams): Promise<Course
   const searchParams = serializeCoursePageParams(params)
   const res = await fetch(`/api/courses?${searchParams.toString()}`)
   if (!res.ok) {
-    console.error("Failed to fetch courses page:", res.statusText)
-    return { courses: [], total: 0, page: 1, totalPages: 0 }
+    const message = `Failed to fetch courses page: ${res.status} ${res.statusText}`
+    console.error(message)
+    throw new Error(message)
   }
   return res.json()
 }
